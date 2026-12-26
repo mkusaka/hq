@@ -32,11 +32,7 @@ pub fn run(root: &Path, full_path: bool, query: Option<&str>) -> Result<()> {
             if is_repo {
                 let relative = path.strip_prefix(root)?;
                 if query.is_none_or(|q| relative.to_string_lossy().contains(q)) {
-                    let output = if full_path {
-                        path.as_path()
-                    } else {
-                        relative
-                    };
+                    let output = if full_path { path.as_path() } else { relative };
                     repos.push(output.as_os_str().to_owned());
                 }
             } else {
