@@ -22,7 +22,10 @@ pub fn run(root: &Path, input: &str) -> Result<()> {
         match fs::create_dir(&current) {
             Ok(()) => continue,
             Err(e) if e.kind() == ErrorKind::AlreadyExists => require_directory(&current)?,
-            Err(e) => return Err(e).with_context(|| format!("cannot create {}", current.display())),
+            Err(e) => {
+                let message = format!("cannot create {}", current.display());
+                return Err(e).context(message);
+            }
         }
         // A nested clone would be invisible to list, which prunes worktrees.
         ensure!(
@@ -43,7 +46,8 @@ pub fn run(root: &Path, input: &str) -> Result<()> {
         }
         Err(e) if e.kind() == ErrorKind::NotFound => {}
         Err(e) => {
-            return Err(e).with_context(|| format!("cannot inspect {}", destination.display()));
+            let message = format!("cannot inspect {}", destination.display());
+            return Err(e).context(message);
         }
     }
 

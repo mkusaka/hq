@@ -1,8 +1,8 @@
 mod cli;
 mod config;
 mod get;
-mod repository;
 mod list;
+mod repository;
 
 use clap::Parser;
 use cli::{Cli, Command};
