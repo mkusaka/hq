@@ -26,4 +26,4 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           GOBIN="$RUNNER_TEMP" go install github.com/x-motemen/ghq@v1.12.0
-          HQ_BIN=target/release/hq GHQ_BIN="$RUNNER_TEMP/ghq" sh scripts/compare.sh
+          BENCH=1 HQ_BIN=target/release/hq GHQ_BIN="$RUNNER_TEMP/ghq" sh scripts/compare.sh

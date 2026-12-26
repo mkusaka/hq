@@ -18,6 +18,10 @@ fn git(path: &Path, args: &[&str]) {
 }
 
 fn get(root: &Path, remote: &Path, input: &str) -> Output {
+    get_with_rewrite(root, remote, input, "https://github.com/owner/repo")
+}
+
+fn get_with_rewrite(root: &Path, remote: &Path, input: &str, url: &str) -> Output {
     // Exercise real Git URL rewriting and prevent any network fallback.
     Command::new(env!("CARGO_BIN_EXE_hq"))
         .args(["get", input])
@@ -30,7 +34,7 @@ fn get(root: &Path, remote: &Path, input: &str) -> Output {
             "GIT_CONFIG_KEY_0",
             format!("url.{}.insteadOf", remote.display()),
         )
-        .env("GIT_CONFIG_VALUE_0", "https://github.com/owner/repo")
+        .env("GIT_CONFIG_VALUE_0", url)
         .output()
         .unwrap()
 }
@@ -63,6 +67,26 @@ fn clones_once_and_preserves_local_changes() {
     fs::remove_dir_all(remote.join(".git")).unwrap();
     assert_success(get(&root, &remote, "git@github.com:owner/repo.git"));
     assert_eq!(fs::read_to_string(file).unwrap(), "modified");
+}
+
+#[test]
+fn lists_the_absolute_path_of_a_nested_ssh_clone() {
+    let temp = tempdir().unwrap();
+    let root = temp.path().join("repos");
+    let remote = temp.path().join("origin");
+    git(temp.path(), &["init", "--bare", "-q", "origin"]);
+    let url = "ssh://git@GitLab.example:2222/Team/sub/Project.git";
+    assert_success(get_with_rewrite(&root, &remote, url, url));
+
+    let output = Command::new(env!("CARGO_BIN_EXE_hq"))
+        .env("HQ_ROOT", &root)
+        .args(["list", "-p"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert!(output.stderr.is_empty());
+    let expected = format!("{}/gitlab.example/Team/sub/Project\n", root.display());
+    assert_eq!(output.stdout, expected.as_bytes());
 }
 
 #[test]

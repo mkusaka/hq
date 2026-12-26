@@ -1,1 +1,59 @@
 # hq
+
+[![CI](https://github.com/mkusaka/hq/actions/workflows/ci.yml/badge.svg)](https://github.com/mkusaka/hq/actions/workflows/ci.yml)
+
+Clone and find Git repositories in a single [ghq](https://github.com/x-motemen/ghq)-compatible directory tree. Requires Git on Linux or macOS. No index or background service.
+
+## Install
+
+From this checkout with stable Rust and Cargo:
+
+```sh
+cargo +stable install --locked --path .
+```
+
+## Use
+
+```sh
+hq get rust-lang/rust
+hq get gitlab.com/team/subgroup/project
+hq get https://github.com/cli/cli.git
+hq get git@github.com:owner/repo.git
+hq get ssh://git@example.org:2222/team/tool.git
+
+hq root
+hq list
+hq list rust
+hq list -p
+hq list --full-path team/tool
+```
+
+- `get` expands `owner/repo` to GitHub over HTTPS. The destination is `<root>/<host>/<owner>/<repo>`, preserving subgroups and dropping the port and final `.git` suffix. Git handles authentication and URL rewriting. HTTPS and SSH share the same destination.
+- A worktree at that destination is left untouched, even if its remote differs. No pull, remote verification or automatic submodule initialization occurs. Other existing destinations and clones nested inside another managed repository are rejected.
+- `list` prints sorted paths, one per line. The optional query is a case-sensitive substring of the relative path, including the host. Use `-p` for absolute paths. Discovery stops at a `.git` directory or file, including linked worktrees. It skips symlinks and nested submodules.
+- `root` prints the absolute root without creating it. Set a single directory using `HQ_ROOT`, `GHQ_ROOT`, or `git config ghq.root`, in that order. The fallback is `~/ghq`. Use an absolute path or a shell-expanded value such as `export HQ_ROOT="$HOME/src"`. The root itself must be a real directory when present.
+
+For an existing single-root ghq setup, compare `ghq list -p` with `hq list -p` before switching. If ghq manages multiple roots, select one explicitly with `HQ_ROOT`. Bare repositories and other version control systems are outside the scope of hq.
+
+To change directories with fzf:
+
+```sh
+repo=$(hq list -p | fzf) && cd -- "$repo"
+```
+
+## Development
+
+Run `make setup` on x86-64 Linux or Apple Silicon macOS. It installs rustup if missing, stable Rust with rustfmt and Clippy, [Ohm](https://github.com/astral-experiments/ohm), and cargo-nextest. If rustup is new, reopen the shell or source `"$HOME/.cargo/env"`.
+
+```sh
+make build
+make check
+make fmt
+make lint
+make test
+make verify
+```
+
+Local targets use `cargo +ohm`. Use official stable Rust for release builds. CI runs formatting, all-target checks, Clippy with warnings denied, nextest and a release build on Linux and macOS. Integration tests use temporary repositories and restrict clone transport to local files.
+
+With ghq on PATH, `make compare` checks both tools against the same temporary repositories. To include timings, run `BENCH=1 make compare` with Python 3 installed. Linux CI compares release binaries and reports median list times. Timings are informational.
