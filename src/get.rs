@@ -71,19 +71,13 @@ fn require_directory(path: &Path) -> Result<()> {
 }
 
 fn is_worktree(path: &Path) -> Result<bool> {
-    // Git also discovers repositories in parent directories. Require a local
-    // marker and an empty prefix, including for linked worktrees.
-    match path.join(".git").symlink_metadata() {
+    // Probe this exact marker. An upward search could find a parent repository.
+    let marker = path.join(".git");
+    match marker.symlink_metadata() {
         Ok(meta) if meta.is_dir() || meta.is_file() => {}
         Ok(_) => return Ok(false),
         Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
         Err(e) => return Err(e.into()),
     }
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(path)
-        .args(["rev-parse", "--show-prefix"])
-        .output()
-        .context("cannot run git rev-parse")?;
-    Ok(output.status.success() && output.stdout == b"\n")
+    Ok(gix_discover::is_git(&marker).is_ok())
 }

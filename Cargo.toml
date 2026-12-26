@@ -9,6 +9,7 @@ repository = "https://github.com/mkusaka/hq"
 [dependencies]
 anyhow = "1"
 clap = { version = "4.5", features = ["derive"] }
+gix-discover = { version = "0.58", features = ["sha1", "sha256"] }
 url = "2"
 
 [dev-dependencies]

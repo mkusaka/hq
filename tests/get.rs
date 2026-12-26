@@ -170,3 +170,18 @@ fn invalid_input_does_not_create_the_root() {
     assert!(!get(&root, temp.path(), "../repo").status.success());
     assert!(!root.exists());
 }
+
+#[test]
+fn existing_checkout_does_not_spawn_git() {
+    let temp = tempdir().unwrap();
+    let checkout = temp.path().join("github.com/owner/repo");
+    fs::create_dir_all(&checkout).unwrap();
+    git(&checkout, &["init", "-q"]);
+    let output = Command::new(env!("CARGO_BIN_EXE_hq"))
+        .args(["get", "owner/repo"])
+        .env("HQ_ROOT", temp.path())
+        .env("PATH", temp.path().join("no-tools"))
+        .output()
+        .unwrap();
+    assert_success(output);
+}

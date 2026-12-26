@@ -14,6 +14,10 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Resolve gitoxide dependencies
+        run: cargo metadata --format-version 1 > /dev/null && cat Cargo.lock
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       - run: rustup override set stable
       - uses: taiki-e/install-action@nextest
@@ -30,3 +34,11 @@ jobs:
       - name: Measure CLI latency across repository counts
         if: github.event_name == 'workflow_dispatch'
         run: python3 scripts/bench.py target/release/hq
+      - name: Compare gitoxide with Git subprocesses
+        run: |
+          cp target/release/hq "$RUNNER_TEMP/gitoxide"
+          export CARGO_TARGET_DIR="$PWD/target"
+          mkdir "$RUNNER_TEMP/base"
+          git archive 8fa698523da053a36abdf1e38ddbb634f8a4a3ef470ef5d54d4a2ca4cc8581c1 | tar -x -C "$RUNNER_TEMP/base"
+          (cd "$RUNNER_TEMP/base" && cargo build --locked --release)
+          python3 scripts/bench.py target/release/hq "$RUNNER_TEMP/gitoxide"
