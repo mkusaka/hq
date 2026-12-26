@@ -13,7 +13,10 @@ pub fn run(root: &Path, full_path: bool, query: Option<&str>) -> Result<()> {
     }
 
     let mut repos = Vec::new();
-    let mut entries = WalkDir::new(root).min_depth(1).follow_root_links(false).into_iter();
+    let mut entries = WalkDir::new(root)
+        .min_depth(1)
+        .follow_root_links(false)
+        .into_iter();
     while let Some(entry) = entries.next() {
         let entry = entry?;
         if !entry.file_type().is_dir() {
@@ -30,14 +33,15 @@ pub fn run(root: &Path, full_path: bool, query: Option<&str>) -> Result<()> {
             Ok(meta) if meta.is_dir() || meta.is_file() => (),
             Ok(_) => continue,
             Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
-            Err(e) => return Err(e).with_context(|| format!("cannot inspect {}", marker.display())),
+            Err(e) => return Err(e).with_context(|| marker.display().to_string()),
         }
 
         // Prune before filtering so a query cannot expose nested repositories.
         entries.skip_current_dir();
         let relative = path.strip_prefix(root)?;
         if query.is_none_or(|q| relative.to_string_lossy().contains(q)) {
-            repos.push(if full_path { path } else { relative }.as_os_str().to_owned());
+            let output = if full_path { path } else { relative };
+            repos.push(output.as_os_str().to_owned());
         }
     }
 

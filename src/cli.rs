@@ -9,6 +9,8 @@ pub struct Cli {
 
 #[derive(Subcommand)]
 pub enum Command {
+    /// Clone a repository unless it is already present.
+    Get { repository: String },
     /// Print the repository root.
     Root,
     /// List repositories matching an optional substring.

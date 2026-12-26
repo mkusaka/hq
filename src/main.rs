@@ -1,5 +1,7 @@
 mod cli;
 mod config;
+mod get;
+mod repository;
 mod list;
 
 use clap::Parser;
@@ -9,6 +11,7 @@ fn main() -> anyhow::Result<()> {
     let cli = Cli::parse();
     let root = config::root()?;
     match cli.command {
+        Command::Get { repository } => get::run(&root, &repository),
         Command::Root => {
             println!("{}", root.display());
             Ok(())

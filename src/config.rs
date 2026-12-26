@@ -29,7 +29,10 @@ pub fn root() -> Result<PathBuf> {
             let home = env::home_dir().context("cannot determine home directory")?;
             Ok(home.join("ghq"))
         }
-        _ => bail!("git config failed: {}", String::from_utf8_lossy(&output.stderr).trim()),
+        _ => bail!(
+            "git config failed: {}",
+            String::from_utf8_lossy(&output.stderr).trim()
+        ),
     }
 }
 
@@ -37,5 +40,7 @@ fn absolute(value: OsString) -> Result<PathBuf> {
     if value.is_empty() {
         bail!("repository root cannot be empty");
     }
-    std::path::absolute(value).context("cannot resolve repository root")
+    std::path::absolute(value)
+        .map(|path| path.components().collect())
+        .context("cannot resolve repository root")
 }

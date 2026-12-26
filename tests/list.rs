@@ -29,7 +29,11 @@ fn empty_and_missing_roots_produce_no_output() {
 fn lists_sorted_paths_and_filters_before_adding_the_root() {
     let dir = tempdir().unwrap();
     let root = dir.path().join("root-prefix");
-    for name in ["github.com/z/rust", "a.b/org/sub/repo", "github.com/a/rustfmt"] {
+    for name in [
+        "github.com/z/rust",
+        "a.b/org/sub/repo",
+        "github.com/a/rustfmt",
+    ] {
         fs::create_dir_all(root.join(name).join(".git")).unwrap();
     }
     assert_eq!(
@@ -52,7 +56,8 @@ fn prunes_repositories_even_when_the_query_only_matches_a_submodule() {
     let repo = dir.path().join("example.org/user/main");
     fs::create_dir_all(repo.join(".git")).unwrap();
     fs::create_dir_all(repo.join("nested/module")).unwrap();
-    fs::write(repo.join("nested/module/.git"), "gitdir: ../../.git/modules/module\n").unwrap();
+    let marker = repo.join("nested/module/.git");
+    fs::write(marker, "gitdir: ../../.git/modules/module\n").unwrap();
     assert_eq!(list(dir.path(), &[]), "example.org/user/main\n");
     assert_eq!(list(dir.path(), &["module"]), "");
 }
