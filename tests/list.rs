@@ -111,3 +111,25 @@ fn invalid_root_fails_without_printing_paths() {
     assert!(output.stdout.is_empty());
     assert!(!output.stderr.is_empty());
 }
+
+#[test]
+fn flushes_large_sorted_output_without_losing_paths() {
+    let dir = tempdir().unwrap();
+    let names: Vec<_> = (0..512)
+        .map(|i| format!("example.org/group/project-{i:04}"))
+        .collect();
+    for name in names.iter().rev() {
+        fs::create_dir_all(dir.path().join(name).join(".git")).unwrap();
+    }
+    let expected = names.join("\n") + "\n";
+    assert_eq!(list(dir.path(), &[]), expected);
+}
+
+#[test]
+fn keeps_searching_siblings_after_nested_groups_and_skips_root_metadata() {
+    let dir = tempdir().unwrap();
+    for name in [".git/hidden", "a/b/c/d/e", "a/b/c/x", "z/y"] {
+        fs::create_dir_all(dir.path().join(name).join(".git")).unwrap();
+    }
+    assert_eq!(list(dir.path(), &[]), "a/b/c/d/e\na/b/c/x\nz/y\n");
+}

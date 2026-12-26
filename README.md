@@ -57,3 +57,20 @@ make verify
 Local targets use `cargo +ohm`. Use official stable Rust for release builds. CI runs formatting, all-target checks, Clippy with warnings denied, nextest and a release build on Linux and macOS. Integration tests use temporary repositories and restrict clone transport to local files.
 
 With ghq on PATH, `make compare` checks both tools against the same temporary repositories. To include timings, run `BENCH=1 make compare` with Python 3 installed. Linux CI compares release binaries and reports median list times. Timings are informational.
+
+## Performance measurements
+
+For an end-to-end comparison, pass one or more release binaries to the benchmark.
+Use the same compiler and build settings for each revision.
+
+```sh
+cargo +stable build --release --locked
+python3 scripts/bench.py /path/to/previous/hq target/release/hq
+```
+
+The script checks output on every run, warms each command once, rotates binary order
+and reports the median of 15 runs in milliseconds. Measurements include process
+startup and reading stdout. It generates temporary trees with 10 to 5,000 Git
+markers. The default-root cases include the Git configuration lookup. The other
+cases set `HQ_ROOT` explicitly. Clone measurements use a local Git repository
+with one empty commit and no network access.

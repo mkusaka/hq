@@ -1,6 +1,7 @@
 """Compare release binaries on identical local inputs without network access."""
 
 import os
+import shutil
 from pathlib import Path
 from statistics import median
 import subprocess
@@ -67,7 +68,6 @@ def main(work, binaries):
     run(["git", "-C", str(origin), "-c", "user.name=Bench", "-c",
          "user.email=bench@example.org", "commit", "--allow-empty", "-qm", "init"])
     run(["git", "config", "--global", f"url.{origin}.insteadOf", "https://github.com/a/b"])
-    import shutil
     dest = root / "github.com/a/b"
     def reset():
         if dest.exists():
