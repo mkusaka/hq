@@ -74,3 +74,7 @@ startup and reading stdout. It generates temporary trees with 10 to 5,000 Git
 markers. The default-root cases include the Git configuration lookup. The other
 cases set `HQ_ROOT` explicitly. Clone measurements use a local Git repository
 with one empty commit and no network access.
+
+A manual CI run also prints this table on Linux and macOS. Absolute times vary by
+machine. For repeated use, setting `HQ_ROOT` skips the Git configuration subprocess.
+Only set it if you intend to use the same root across working directories.

@@ -2,20 +2,25 @@
 
 import os
 import shutil
-from pathlib import Path
-from statistics import median
 import subprocess
 import sys
+from pathlib import Path
+from statistics import median
 from tempfile import TemporaryDirectory
 from time import perf_counter_ns
 
 
 def main(work, binaries):
-    env = dict(os.environ, HOME=str(work), GIT_CONFIG_NOSYSTEM="1",
-               GIT_CONFIG_GLOBAL=str(work / "config"), GIT_ALLOW_PROTOCOL="file")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(
+        HOME=str(work),
+        GIT_CONFIG_NOSYSTEM="1",
+        GIT_CONFIG_GLOBAL=str(work / "config"),
+        GIT_ALLOW_PROTOCOL="file",
+        GIT_CEILING_DIRECTORIES=str(work.parent),
+    )
     env.pop("GHQ_ROOT", None)
     env.pop("HQ_ROOT", None)
-    env.pop("GIT_CONFIG_COUNT", None)
 
     def run(cmd):
         return subprocess.check_output(cmd, cwd=work, env=env, stderr=subprocess.PIPE)
@@ -69,9 +74,11 @@ def main(work, binaries):
          "user.email=bench@example.org", "commit", "--allow-empty", "-qm", "init"])
     run(["git", "config", "--global", f"url.{origin}.insteadOf", "https://github.com/a/b"])
     dest = root / "github.com/a/b"
+
     def reset():
         if dest.exists():
             shutil.rmtree(dest)
+
     bench("get (local clone)", ["get", "a/b"], b"", reset=reset)
     bench("get (existing)", ["get", "a/b"], b"")
 

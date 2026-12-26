@@ -27,10 +27,6 @@ jobs:
         run: |
           GOBIN="$RUNNER_TEMP" go install github.com/x-motemen/ghq@v1.12.0
           BENCH=1 HQ_BIN=target/release/hq GHQ_BIN="$RUNNER_TEMP/ghq" sh scripts/compare.sh
-      - name: Measure release profile trade-offs
-        run: |
-          cp target/release/hq "$RUNNER_TEMP/default"
-          CARGO_PROFILE_RELEASE_LTO=thin CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 \
-            CARGO_PROFILE_RELEASE_STRIP=true CARGO_PROFILE_RELEASE_PANIC=abort \
-            cargo build --locked --release
-          python3 scripts/bench.py "$RUNNER_TEMP/default" target/release/hq
+      - name: Measure CLI latency across repository counts
+        if: github.event_name == 'workflow_dispatch'
+        run: python3 scripts/bench.py target/release/hq
