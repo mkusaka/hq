@@ -14,10 +14,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - run: rustup toolchain install stable --profile minimal --component clippy,rustfmt
       - run: rustup override set stable
       - uses: taiki-e/install-action@nextest
-      - run: cargo fmt --all -- --check
       - run: cargo check --locked --all-targets
       - run: cargo clippy --locked --all-targets -- -D warnings
       - run: cargo nextest run --locked
@@ -27,3 +28,24 @@ jobs:
         run: |
           GOBIN="$RUNNER_TEMP" go install github.com/x-motemen/ghq@v1.12.0
           BENCH=1 HQ_BIN=target/release/hq GHQ_BIN="$RUNNER_TEMP/ghq" sh scripts/compare.sh
+      - name: Measure traversal and output buffering independently
+        shell: bash
+        run: |
+          cp target/release/hq "$RUNNER_TEMP/combined"
+          export CARGO_TARGET_DIR="$PWD/target"
+          mkdir "$RUNNER_TEMP/base"
+          git archive 9347aaa0fafc36c10add2dceb168cea21333e2b07eda3b03ba8e12830a737643 | tar -x -C "$RUNNER_TEMP/base"
+          (
+            cd "$RUNNER_TEMP/base"
+            cargo build --release --locked
+            cp "$CARGO_TARGET_DIR/release/hq" "$RUNNER_TEMP/before"
+            python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/list.rs')
+          p.write_text(p.read_text().replace('let mut out = io::stdout().lock();', 'let mut out = io::BufWriter::new(io::stdout().lock());').replace('    Ok(())', '    out.flush()?;\n    Ok(())'))
+          PY
+            cargo build --release --locked
+            cp "$CARGO_TARGET_DIR/release/hq" "$RUNNER_TEMP/buffered"
+          )
+          python3 scripts/bench.py "$RUNNER_TEMP/before" "$RUNNER_TEMP/buffered" "$RUNNER_TEMP/combined"
+      - run: cargo fmt --all -- --check
