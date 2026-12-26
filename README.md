@@ -28,8 +28,8 @@ hq list -p
 hq list --full-path team/tool
 ```
 
-- `get` expands `owner/repo` to GitHub over HTTPS. The destination is `<root>/<host>/<owner>/<repo>`, preserving subgroups and dropping the port and final `.git` suffix. Git handles authentication and URL rewriting. HTTPS and SSH share the same destination.
-- A worktree at that destination is left untouched, even if its remote differs. No pull, remote verification or automatic submodule initialization occurs. Other existing destinations and clones nested inside another managed repository are rejected.
+- `get` expands `owner/repo` to GitHub over HTTPS. The destination is `<root>/<host>/<owner>/<repo>`, preserving subgroups and dropping the port and final `.git` suffix. Git handles new clones, authentication and URL rewriting. HTTPS and SSH share the same destination.
+- [gitoxide](https://github.com/GitoxideLabs/gitoxide) checks the local Git metadata without launching Git. A worktree at that destination is left untouched, even if its remote differs. No pull, remote verification or automatic submodule initialization occurs. Other existing destinations and clones nested inside another managed repository are rejected.
 - `list` prints sorted paths, one per line. The optional query is a case-sensitive substring of the relative path, including the host. Use `-p` for absolute paths. Discovery stops at a `.git` directory or file, including linked worktrees. It skips symlinks and nested submodules.
 - `root` prints the absolute root without creating it. Set a single directory using `HQ_ROOT`, `GHQ_ROOT`, or `git config ghq.root`, in that order. The fallback is `~/ghq`. Use an absolute path or a shell-expanded value such as `export HQ_ROOT="$HOME/src"`. The root itself must be a real directory when present.
 

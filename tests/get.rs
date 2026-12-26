@@ -185,3 +185,25 @@ fn existing_checkout_does_not_spawn_git() {
         .unwrap();
     assert_success(output);
 }
+
+#[test]
+fn recognizes_detached_sha256_checkout() {
+    let temp = tempdir().unwrap();
+    let checkout = temp.path().join("github.com/owner/repo");
+    fs::create_dir_all(&checkout).unwrap();
+    git(&checkout, &["init", "-q", "--object-format=sha256"]);
+    git(&checkout, &["commit", "--allow-empty", "-qm", "Initial"]);
+    git(&checkout, &["checkout", "--detach", "-q"]);
+    assert_success(get(temp.path(), temp.path(), "owner/repo"));
+}
+
+#[test]
+fn refuses_dangling_worktree_metadata() {
+    let temp = tempdir().unwrap();
+    let checkout = temp.path().join("github.com/owner/repo");
+    fs::create_dir_all(&checkout).unwrap();
+    let marker = checkout.join(".git");
+    fs::write(&marker, "gitdir: ../missing\n").unwrap();
+    assert!(!get(temp.path(), temp.path(), "owner/repo").status.success());
+    assert_eq!(fs::read_to_string(marker).unwrap(), "gitdir: ../missing\n");
+}
