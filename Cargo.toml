@@ -1,0 +1,16 @@
+[package]
+name = "hq"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "Clone and find Git repositories in a ghq-compatible directory tree"
+repository = "https://github.com/mkusaka/hq"
+
+[dependencies]
+anyhow = "1"
+clap = { version = "4.5", features = ["derive"] }
+url = "2"
+walkdir = "2.5"
+
+[dev-dependencies]
+tempfile = "3"
