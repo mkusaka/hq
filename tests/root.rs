@@ -1,5 +1,7 @@
 use std::env;
+use std::ffi::OsStr;
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::Command;
 
@@ -22,7 +24,9 @@ fn assert_root(cmd: &mut Command, expected: &Path) {
     let output = cmd.output().unwrap();
     assert!(output.status.success(), "{output:?}");
     assert!(output.stderr.is_empty(), "{output:?}");
-    assert_eq!(output.stdout, format!("{}\n", expected.display()).as_bytes());
+    let mut line = expected.as_os_str().as_bytes().to_vec();
+    line.push(b'\n');
+    assert_eq!(output.stdout, line);
     assert!(!expected.exists());
 }
 
@@ -38,6 +42,13 @@ fn defaults_to_ghq_under_home_without_creating_it() {
     let dir = tempdir().unwrap();
     let home = dir.path();
     assert_root(&mut root(home), &home.join("ghq"));
+}
+
+#[test]
+fn preserves_non_utf8_bytes_in_the_root() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join(OsStr::from_bytes(b"src-\xff"));
+    assert_root(root(dir.path()).env("HQ_ROOT", &path), &path);
 }
 
 #[test]

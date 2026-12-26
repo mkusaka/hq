@@ -60,7 +60,11 @@ impl Repository {
             "invalid repository host or user"
         );
         let relative = Path::new(&host.to_ascii_lowercase()).join(path);
-        let remote = if remote.contains(':') {
+        // Git dispatches on a lowercase scheme. Keep the original authority
+        // and path, including SSH aliases, ports and case-sensitive names.
+        let remote = if remote.contains("://") {
+            format!("{}://{rest}", url.scheme())
+        } else if remote.contains(':') {
             remote.to_owned()
         } else {
             expanded
@@ -118,6 +122,16 @@ mod tests {
     }
 
     #[test]
+    fn normalizes_only_the_scheme_for_git() {
+        let ssh = Repository::parse("SSH://Git@Alias:2222/Team/Repo.git").unwrap();
+        assert_eq!(ssh.remote, "ssh://Git@Alias:2222/Team/Repo.git");
+        let https = Repository::parse("HtTpS://Example.org/Team/Repo").unwrap();
+        assert_eq!(https.remote, "https://Example.org/Team/Repo");
+        let scp = Repository::parse("Git@Alias:Team/Repo.git").unwrap();
+        assert_eq!(scp.remote, "Git@Alias:Team/Repo.git");
+    }
+
+    #[test]
     fn rejects_invalid_or_ambiguous_inputs() {
         for input in [
             "",
@@ -141,6 +155,10 @@ mod tests {
             "git@host:/foo/bar",
             "git@host:foo/../../repo",
             "git@-host:foo/bar",
+            "-user@host:foo/bar",
+            "ssh://-user@host/foo/bar",
+            "ssh://-host/foo/bar",
+            "--upload-pack=command",
             "host/foo/.git/config",
             "host/foo/.Git/config",
             "host/foo//bar",
