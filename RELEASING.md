@@ -11,7 +11,7 @@ In `mkusaka/rhq`, open **Settings → Environments**, create `homebrew-tap`, and
 Update `Cargo.toml` and `Cargo.lock` before tagging. Start from a clean, up-to-date `main` with passing CI:
 
 ```sh
-tag=v0.0.2
+tag=v0.0.3
 git tag -a "$tag" -m "rhq ${tag#v}"
 git push origin "refs/tags/$tag"
 ```

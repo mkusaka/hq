@@ -1,10 +1,38 @@
+use std::collections::HashMap;
+use std::ffi::OsStr;
 use std::fs;
 use std::io::{self, BufWriter, Write};
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
 
-pub fn run(root: &Path, full_path: bool, query: Option<&str>) -> Result<()> {
+use crate::cli::ListArgs;
+use crate::get::is_bare;
+use crate::repository::Repository;
+
+pub fn run(root: &Path, args: ListArgs) -> Result<()> {
+    // A URL query means the path it would be cloned to.
+    let query = args.query.map(|query| {
+        if !query.contains("://") && !(query.contains('@') && query.contains(':')) {
+            return query;
+        }
+        match Repository::parse(&query) {
+            Ok(repository) if args.bare => repository.bare_relative().display().to_string(),
+            Ok(repository) => repository.relative().display().to_string(),
+            Err(_) => query,
+        }
+    });
+    let matches = |relative: &Path| {
+        query.as_deref().is_none_or(|q| {
+            if args.exact {
+                suffixes(relative.as_os_str()).any(|suffix| suffix == q.as_bytes())
+            } else {
+                relative.to_string_lossy().contains(q)
+            }
+        })
+    };
+
     match root.symlink_metadata() {
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
         Err(e) => return Err(e).with_context(|| format!("cannot inspect {}", root.display())),
@@ -29,10 +57,14 @@ pub fn run(root: &Path, full_path: bool, query: Option<&str>) -> Result<()> {
                 Err(e) => return Err(e).with_context(|| path.display().to_string()),
             };
             path.pop();
-            if is_repo {
+            if is_repo || is_bare(&path) {
                 let relative = path.strip_prefix(root)?;
-                if query.is_none_or(|q| relative.to_string_lossy().contains(q)) {
-                    let output = if full_path { path.as_path() } else { relative };
+                if matches(relative) {
+                    let output = if args.full_path && !args.unique {
+                        path.as_path()
+                    } else {
+                        relative
+                    };
                     repos.push(output.as_os_str().to_owned());
                 }
             } else {
@@ -42,6 +74,17 @@ pub fn run(root: &Path, full_path: bool, query: Option<&str>) -> Result<()> {
         }
     }
 
+    if args.unique {
+        let mut count = HashMap::new();
+        for suffix in repos.iter().flat_map(|repo| suffixes(repo)) {
+            *count.entry(suffix.to_owned()).or_insert(0) += 1;
+        }
+        repos = repos
+            .iter()
+            .filter_map(|repo| suffixes(repo).find(|suffix| count[*suffix] == 1))
+            .map(|suffix| OsStr::from_bytes(suffix).to_owned())
+            .collect();
+    }
     repos.sort_unstable();
     let mut out = BufWriter::new(io::stdout().lock());
     for repo in repos {
@@ -50,4 +93,13 @@ pub fn run(root: &Path, full_path: bool, query: Option<&str>) -> Result<()> {
     }
     out.flush()?;
     Ok(())
+}
+
+/// The trailing path components, shortest first: name, owner/name, host/owner/name.
+fn suffixes(path: &OsStr) -> impl Iterator<Item = &[u8]> {
+    let bytes = path.as_bytes();
+    (0..bytes.len())
+        .rev()
+        .filter(move |&i| i == 0 || bytes[i - 1] == b'/')
+        .map(move |i| &bytes[i..])
 }

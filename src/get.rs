@@ -1,15 +1,96 @@
+use std::collections::HashSet;
+use std::env;
 use std::fs;
-use std::io::ErrorKind;
-use std::path::Path;
+use std::io::{self, ErrorKind, IsTerminal};
+use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::Mutex;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 
+use crate::cli::{GetArgs, Partial};
 use crate::repository::Repository;
 
-pub fn run(root: &Path, input: &str) -> Result<()> {
-    let repository = Repository::parse(input)?;
-    let destination = repository.destination(root);
+pub fn run(root: &Path, mut args: GetArgs) -> Result<()> {
+    let mut inputs = std::mem::take(&mut args.repositories);
+    if inputs.is_empty() {
+        ensure!(!io::stdin().is_terminal(), "no repository given");
+        for line in io::stdin().lines() {
+            let line = line?;
+            if !line.is_empty() {
+                inputs.push(line);
+            }
+        }
+    }
+    args.silent |= args.parallel;
+
+    let first = if args.parallel {
+        get_parallel(root, &inputs, &args)?
+    } else {
+        let mut first = None;
+        for input in &inputs {
+            let path = get(root, input, &args).with_context(|| format!("failed to get {input}"))?;
+            first.get_or_insert(path);
+        }
+        first
+    };
+
+    match first {
+        Some(path) if args.look => look(root, &path),
+        _ => Ok(()),
+    }
+}
+
+/// Returns the path of the first repository.
+fn get_parallel(root: &Path, inputs: &[String], args: &GetArgs) -> Result<Option<PathBuf>> {
+    // Two spellings of one repository must not clone into the same directory at once.
+    let mut seen = HashSet::new();
+    let unique = inputs
+        .iter()
+        .filter(|input| match Repository::parse(input) {
+            Ok(repository) => seen.insert(repository.relative().to_owned()),
+            Err(_) => true,
+        });
+    let queue = Mutex::new(unique.enumerate());
+    let first = Mutex::new(None);
+    let failed = Mutex::new(0);
+
+    std::thread::scope(|scope| {
+        for _ in 0..6 {
+            scope.spawn(|| {
+                loop {
+                    let Some((index, input)) = queue.lock().unwrap().next() else {
+                        break;
+                    };
+                    match get(root, input, args) {
+                        Ok(path) if index == 0 => *first.lock().unwrap() = Some(path),
+                        Ok(_) => {}
+                        Err(e) => {
+                            eprintln!("failed to get {input}: {e:#}");
+                            *failed.lock().unwrap() += 1;
+                        }
+                    }
+                }
+            });
+        }
+    });
+
+    let failed = failed.into_inner()?;
+    ensure!(failed == 0, "failed to get {failed} repositories");
+    Ok(first.into_inner()?)
+}
+
+fn get(root: &Path, input: &str, args: &GetArgs) -> Result<PathBuf> {
+    let mut repository = Repository::parse(input)?;
+    if args.ssh {
+        repository.use_ssh();
+    }
+    let bare = args.bare || args.clean_bare;
+    let destination = if bare && !args.clean_bare {
+        root.join(repository.bare_relative())
+    } else {
+        repository.destination(root)
+    };
     let parent = destination.parent().context("missing repository parent")?;
 
     // Check each directory before creating anything beneath it. In particular,
@@ -27,9 +108,9 @@ pub fn run(root: &Path, input: &str) -> Result<()> {
                 return Err(e).context(message);
             }
         }
-        // A nested clone would be invisible to list, which prunes worktrees.
+        // A nested clone would be invisible to list, which prunes repositories.
         ensure!(
-            !current.join(".git").try_exists()?,
+            !current.join(".git").try_exists()? && !is_bare(&current),
             "cannot clone inside repository {}",
             current.display()
         );
@@ -37,12 +118,20 @@ pub fn run(root: &Path, input: &str) -> Result<()> {
 
     match destination.symlink_metadata() {
         Ok(metadata) => {
+            let is_repository = if bare && !args.clean_bare {
+                is_bare(&destination)
+            } else {
+                is_worktree(&destination)?
+            };
             ensure!(
-                metadata.is_dir() && is_worktree(&destination)?,
-                "{} already exists and is not a Git worktree",
+                metadata.is_dir() && is_repository,
+                "{} already exists and is not a Git repository",
                 destination.display()
             );
-            return Ok(());
+            if args.update {
+                update(&destination, &repository.remote, args)?;
+            }
+            return Ok(destination);
         }
         Err(e) if e.kind() == ErrorKind::NotFound => {}
         Err(e) => {
@@ -51,13 +140,109 @@ pub fn run(root: &Path, input: &str) -> Result<()> {
         }
     }
 
-    let status = Command::new("git")
-        .args(["clone", "--"])
-        .arg(repository.remote)
-        .arg(&destination)
+    let mut command = Command::new("git");
+    command.arg("clone");
+    if args.silent {
+        command.arg("--quiet");
+    }
+    if args.shallow {
+        command.args(["--depth", "1"]);
+    }
+    if let Some(branch) = &args.branch {
+        command
+            .arg(format!("--branch={branch}"))
+            .arg("--single-branch");
+    }
+    if bare {
+        command.arg("--bare");
+    } else if !args.no_recursive {
+        command.arg("--recursive");
+    }
+    match args.partial {
+        Some(Partial::Blobless) => _ = command.arg("--filter=blob:none"),
+        Some(Partial::Treeless) => _ = command.arg("--filter=tree:0"),
+        None => {}
+    }
+    let target = if args.clean_bare {
+        destination.join(".git")
+    } else {
+        destination.clone()
+    };
+    let status = command
+        .arg("--")
+        .arg(&repository.remote)
+        .arg(target)
         .status()
         .context("cannot run git clone")?;
     ensure!(status.success(), "git clone failed ({status})");
+    Ok(destination)
+}
+
+fn update(path: &Path, remote: &str, args: &GetArgs) -> Result<()> {
+    let git = |command: &[&str]| -> Result<()> {
+        let status = Command::new("git")
+            .current_dir(path)
+            .args(command)
+            .status()
+            .context("cannot run git")?;
+        ensure!(
+            status.success(),
+            "git {} failed ({status})",
+            command.join(" ")
+        );
+        Ok(())
+    };
+    let quiet: &[&str] = if args.silent { &["--quiet"] } else { &[] };
+
+    if args.bare || args.clean_bare {
+        return git(&[&["fetch"], quiet, &["--", remote, "*:*"]].concat());
+    }
+    let has_upstream = Command::new("git")
+        .current_dir(path)
+        .args(["rev-parse", "@{upstream}"])
+        .output()
+        .context("cannot run git")?
+        .status
+        .success();
+    if !has_upstream {
+        return git(&[&["fetch", "--no-recurse-submodules"], quiet].concat());
+    }
+    git(&[&["pull", "--ff-only", "--no-recurse-submodules"], quiet].concat())?;
+    if args.no_recursive {
+        return Ok(());
+    }
+
+    const UPDATE: [&str; 8] = [
+        "-c",
+        "fetch.recurseSubmodules=false",
+        "-c",
+        "submodule.recurse=false",
+        "submodule",
+        "update",
+        "--init",
+        "--quiet",
+    ];
+    let update = &UPDATE[..if args.silent { 8 } else { 7 }];
+    git(&["submodule", "sync", "--quiet"])?;
+    git(update)?;
+    // Update each level before descending so sync reads the new .gitmodules.
+    let nested = format!("git submodule sync --quiet && git {}", update.join(" "));
+    git(&[&["submodule"], quiet, &["foreach", "--recursive", &nested]].concat())
+}
+
+fn look(root: &Path, path: &Path) -> Result<()> {
+    let shell = env::var_os("SHELL").unwrap_or_else(|| "/bin/sh".into());
+    let relative = path.strip_prefix(root)?;
+    let status = Command::new(shell)
+        .current_dir(path)
+        // GHQ_LOOK keeps prompts written for ghq working.
+        .env("GHQ_LOOK", relative)
+        .env("RHQ_LOOK", relative)
+        .status()
+        .context("cannot start a shell")?;
+    if !status.success() {
+        bail!("shell exited with {status}");
+    }
     Ok(())
 }
 
@@ -80,4 +265,10 @@ fn is_worktree(path: &Path) -> Result<bool> {
         Err(e) => return Err(e.into()),
     }
     Ok(gix_discover::is_git(&marker).is_ok())
+}
+
+/// Bare clones are recognized by their .git suffix, as ghq does.
+pub fn is_bare(path: &Path) -> bool {
+    path.extension().is_some_and(|extension| extension == "git")
+        && gix_discover::is_git(path).is_ok()
 }

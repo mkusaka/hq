@@ -75,6 +75,24 @@ impl Repository {
     pub fn destination(&self, root: &Path) -> PathBuf {
         root.join(&self.relative)
     }
+
+    pub fn relative(&self) -> &Path {
+        &self.relative
+    }
+
+    /// The path below the root of a classic bare clone.
+    pub fn bare_relative(&self) -> PathBuf {
+        let mut path = self.relative.clone().into_os_string();
+        path.push(".git");
+        path.into()
+    }
+
+    /// Rewrites an HTTPS remote to SSH; SSH remotes are left alone.
+    pub fn use_ssh(&mut self) {
+        if let Some(rest) = self.remote.strip_prefix("https://") {
+            self.remote = format!("ssh://git@{rest}");
+        }
+    }
 }
 
 #[cfg(test)]

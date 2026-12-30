@@ -38,10 +38,10 @@ fn assert_error(cmd: &mut Command) {
 }
 
 #[test]
-fn defaults_to_ghq_under_home_without_creating_it() {
+fn defaults_to_src_under_home_without_creating_it() {
     let dir = tempdir().unwrap();
     let home = dir.path();
-    assert_root(&mut root(home), &home.join("ghq"));
+    assert_root(&mut root(home), &home.join("src"));
 }
 
 #[test]
@@ -104,4 +104,57 @@ fn malformed_git_config_is_an_error_unless_overridden() {
     let mut cmd = root(home);
     cmd.env("RHQ_ROOT", home.join("explicit"));
     assert_root(&mut cmd, &home.join("explicit"));
+}
+
+#[test]
+fn migrate_config_copies_ghq_root_once_and_rhq_root_wins() {
+    let dir = tempdir().unwrap();
+    let home = dir.path();
+    let config = home.join(".gitconfig");
+    fs::write(&config, "[ghq]\nroot = ~/old\nuser = me\n").unwrap();
+    let migrate = |args: &[&str]| {
+        let mut cmd = root(home);
+        let program = cmd.get_program().to_owned();
+        let envs: Vec<_> = cmd
+            .get_envs()
+            .filter_map(|(key, value)| Some((key.to_owned(), value?.to_owned())))
+            .collect();
+        cmd = Command::new(program);
+        cmd.env_clear().envs(envs).arg("migrate-config").args(args);
+        let output = cmd.output().unwrap();
+        assert!(output.status.success(), "{output:?}");
+        output
+    };
+
+    let dry = migrate(&["--dry-run"]);
+    assert_eq!(dry.stdout, b"rhq.root = ~/old\n");
+    assert!(String::from_utf8_lossy(&dry.stderr).contains("ghq.user"));
+    assert!(!fs::read_to_string(&config).unwrap().contains("[rhq]"));
+
+    migrate(&[]);
+    assert_root(&mut root(home), &home.join("old"));
+    let written = fs::read_to_string(&config).unwrap();
+    let changed = written.replacen("root = ~/old", "root = ~/new", 1);
+    assert!(changed.contains("~/new"));
+    fs::write(&config, changed).unwrap();
+    assert!(migrate(&[]).stdout.is_empty());
+    assert_root(&mut root(home), &home.join("old"));
+}
+
+#[test]
+fn migrate_config_keeps_the_ghq_default_directory_if_it_exists() {
+    let dir = tempdir().unwrap();
+    let home = dir.path();
+    fs::create_dir(home.join("ghq")).unwrap();
+    let mut cmd = root(home);
+    // Reuse the isolated environment with another subcommand.
+    let mut migrate = Command::new(cmd.get_program());
+    migrate.env_clear().arg("migrate-config");
+    for (key, value) in cmd.get_envs() {
+        migrate.env(key, value.unwrap());
+    }
+    assert_eq!(migrate.output().unwrap().stdout, b"rhq.root = ~/ghq\n");
+    let output = cmd.output().unwrap();
+    let expected = format!("{}\n", home.join("ghq").display());
+    assert_eq!(output.stdout, expected.as_bytes());
 }

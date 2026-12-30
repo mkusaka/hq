@@ -29,6 +29,11 @@ rhq get https://github.com/cli/cli.git
 rhq get git@github.com:owner/repo.git
 rhq get ssh://git@example.org:2222/team/tool.git
 
+rhq get -u --shallow -b main owner/repo
+rhq get -P < repositories.txt
+
+rhq migrate-config --dry-run
+
 rhq root
 rhq list
 rhq list rust
@@ -36,12 +41,12 @@ rhq list -p
 rhq list --full-path team/tool
 ```
 
-- `get` expands `owner/repo` to GitHub over HTTPS. The destination is `<root>/<host>/<owner>/<repo>`, preserving subgroups and dropping the port and final `.git` suffix. Git handles new clones, authentication and URL rewriting. HTTPS and SSH share the same destination.
-- [gitoxide](https://github.com/GitoxideLabs/gitoxide) checks the local Git metadata without launching Git. A worktree at that destination is left untouched, even if its remote differs. No pull, remote verification or automatic submodule initialization occurs. Other existing destinations and clones nested inside another managed repository are rejected.
-- `list` prints sorted paths, one per line. The optional query is a case-sensitive substring of the relative path, including the host. Use `-p` for absolute paths. Discovery stops at a `.git` directory or file, including linked worktrees. It skips symlinks and nested submodules.
-- `root` prints the absolute root without creating it. Set a single directory using `RHQ_ROOT`, `GHQ_ROOT`, or `git config ghq.root`, in that order. The fallback is `~/ghq`. Use an absolute path or a shell-expanded value such as `export RHQ_ROOT="$HOME/src"`. The root itself must be a real directory when present.
+- `get` expands `owner/repo` to GitHub over HTTPS. The destination is `<root>/<host>/<owner>/<repo>`, preserving subgroups and dropping the port and final `.git` suffix. Git handles new clones, authentication and URL rewriting. HTTPS and SSH share the same destination. `get` takes the options of `ghq get`: see `rhq get --help`. As with ghq, submodules are cloned unless `--no-recursive` is given.
+- [gitoxide](https://github.com/GitoxideLabs/gitoxide) checks the local Git metadata without launching Git. A repository at that destination is left untouched unless `-u` is given, even if its remote differs. No remote verification occurs. Other existing destinations and clones nested inside another managed repository are rejected.
+- `list` prints sorted paths, one per line. The optional query is a case-sensitive substring of the relative path, including the host, or with `-e` an exact trailing part of it. Use `-p` for absolute paths and `--unique` for the shortest unique names. Discovery stops at a `.git` directory or file, including linked worktrees. It skips symlinks and nested submodules.
+- `root` prints the absolute root without creating it. Set a single directory using `RHQ_ROOT`, `GHQ_ROOT`, `git config rhq.root`, or `git config ghq.root`, in that order. The fallback is `~/src`. Use an absolute path or a shell-expanded value such as `export RHQ_ROOT="$HOME/src"`. The root itself must be a real directory when present.
 
-For an existing single-root ghq setup, compare `ghq list -p` with `rhq list -p` before switching. If ghq manages multiple roots, select one explicitly with `RHQ_ROOT`. Bare repositories and other version control systems are outside the scope of rhq.
+For an existing single-root ghq setup, compare `ghq list -p` with `rhq list -p` before switching. If ghq manages multiple roots, select one explicitly with `RHQ_ROOT`. `rhq migrate-config` copies a global `ghq.root` to `rhq.root`, or `~/ghq` if that directory exists and `ghq.root` is unset; other ghq settings, including per-URL roots, are not supported. Other version control systems are outside the scope of rhq, so `--vcs` only accepts `git` and `github`.
 
 To change directories with fzf:
 

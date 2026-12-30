@@ -30,6 +30,9 @@ compare list -p
 compare list tool
 compare list -p project
 compare list missing
+compare list -e org/tool
+compare list --unique
+compare root --all
 
 if [ "${BENCH:-0}" = 1 ]; then
     export RHQ_ROOT="$tmp/bench" GHQ_ROOT="$tmp/bench"
