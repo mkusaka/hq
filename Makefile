@@ -22,4 +22,4 @@ verify: check lint test
 	cargo +ohm fmt --all -- --check
 
 compare: build
-	HQ_BIN=target/debug/hq sh scripts/compare.sh
+	RHQ_BIN=target/debug/rhq sh scripts/compare.sh

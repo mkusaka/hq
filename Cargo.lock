@@ -511,17 +511,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
-name = "hq"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "gix-discover",
- "tempfile",
- "url",
-]
-
-[[package]]
 name = "hybrid-array"
 version = "0.4.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -898,6 +887,17 @@ name = "regex-automata"
 version = "0.4.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "41d60ef07df457506a0a1a2073112eb4aae5733dbd2813c3da77d1b0fd441158"
+
+[[package]]
+name = "rhq"
+version = "0.0.1"
+dependencies = [
+ "anyhow",
+ "clap",
+ "gix-discover",
+ "tempfile",
+ "url",
+]
 
 [[package]]
 name = "rustix"

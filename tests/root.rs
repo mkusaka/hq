@@ -8,7 +8,7 @@ use std::process::Command;
 use tempfile::tempdir;
 
 fn root(home: &Path) -> Command {
-    let mut cmd = Command::new(env!("CARGO_BIN_EXE_hq"));
+    let mut cmd = Command::new(env!("CARGO_BIN_EXE_rhq"));
     cmd.arg("root")
         .current_dir(home)
         .env_clear()
@@ -48,7 +48,7 @@ fn defaults_to_ghq_under_home_without_creating_it() {
 fn preserves_non_utf8_bytes_in_the_root() {
     let dir = tempdir().unwrap();
     let path = dir.path().join(OsStr::from_bytes(b"src-\xff"));
-    assert_root(root(dir.path()).env("HQ_ROOT", &path), &path);
+    assert_root(root(dir.path()).env("RHQ_ROOT", &path), &path);
 }
 
 #[test]
@@ -62,14 +62,14 @@ fn resolves_git_config_tilde_and_preserves_spaces_and_unicode() {
 }
 
 #[test]
-fn hq_root_overrides_ghq_root_which_overrides_git_config() {
+fn rhq_root_overrides_ghq_root_which_overrides_git_config() {
     let dir = tempdir().unwrap();
     let home = dir.path();
     fs::write(home.join(".gitconfig"), "[ghq]\nroot = ~/configured\n").unwrap();
     let mut cmd = root(home);
     cmd.env("GHQ_ROOT", home.join("legacy"));
     assert_root(&mut cmd, &home.join("legacy"));
-    cmd.env("HQ_ROOT", home.join("primary"));
+    cmd.env("RHQ_ROOT", home.join("primary"));
     assert_root(&mut cmd, &home.join("primary"));
 }
 
@@ -78,7 +78,7 @@ fn relative_root_is_absolute_and_has_no_trailing_separator() {
     let dir = tempdir().unwrap();
     let cwd = dir.path().canonicalize().unwrap();
     let mut cmd = root(&cwd);
-    cmd.env("HQ_ROOT", "./relative/path/");
+    cmd.env("RHQ_ROOT", "./relative/path/");
     assert_root(&mut cmd, &cwd.join("relative/path"));
 }
 
@@ -88,7 +88,7 @@ fn empty_values_do_not_fall_back_to_a_different_directory() {
     let home = dir.path();
     let mut cmd = root(home);
     cmd.env("GHQ_ROOT", home.join("fallback"));
-    cmd.env("HQ_ROOT", "");
+    cmd.env("RHQ_ROOT", "");
     assert_error(&mut cmd);
     assert_error(root(home).env("GHQ_ROOT", ""));
     fs::write(home.join(".gitconfig"), "[ghq]\nroot =\n").unwrap();
@@ -102,6 +102,6 @@ fn malformed_git_config_is_an_error_unless_overridden() {
     fs::write(home.join(".gitconfig"), "[ghq\n").unwrap();
     assert_error(&mut root(home));
     let mut cmd = root(home);
-    cmd.env("HQ_ROOT", home.join("explicit"));
+    cmd.env("RHQ_ROOT", home.join("explicit"));
     assert_root(&mut cmd, &home.join("explicit"));
 }

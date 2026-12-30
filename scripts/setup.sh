@@ -3,7 +3,7 @@
 set -eu
 
 export PATH="${CARGO_HOME:-$HOME/.cargo}/bin:$PATH"
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/hq-setup.XXXXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/rhq-setup.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
 

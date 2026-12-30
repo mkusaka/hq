@@ -5,8 +5,8 @@ use std::process::Command;
 use tempfile::tempdir;
 
 fn list(root: &Path, args: &[&str]) -> String {
-    let output = Command::new(env!("CARGO_BIN_EXE_hq"))
-        .env("HQ_ROOT", root)
+    let output = Command::new(env!("CARGO_BIN_EXE_rhq"))
+        .env("RHQ_ROOT", root)
         .arg("list")
         .args(args)
         .output()
@@ -102,8 +102,8 @@ fn skips_symlinks_to_directories_and_git_markers() {
 #[test]
 fn invalid_root_fails_without_printing_paths() {
     let file = tempfile::NamedTempFile::new().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_hq"))
-        .env("HQ_ROOT", file.path())
+    let output = Command::new(env!("CARGO_BIN_EXE_rhq"))
+        .env("RHQ_ROOT", file.path())
         .arg("list")
         .output()
         .unwrap();

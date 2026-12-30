@@ -23,9 +23,9 @@ fn get(root: &Path, remote: &Path, input: &str) -> Output {
 
 fn get_with_rewrite(root: &Path, remote: &Path, input: &str, url: &str) -> Output {
     // Exercise real Git URL rewriting and prevent any network fallback.
-    Command::new(env!("CARGO_BIN_EXE_hq"))
+    Command::new(env!("CARGO_BIN_EXE_rhq"))
         .args(["get", input])
-        .env("HQ_ROOT", root)
+        .env("RHQ_ROOT", root)
         .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_ALLOW_PROTOCOL", "file")
@@ -78,8 +78,8 @@ fn lists_the_absolute_path_of_a_nested_ssh_clone() {
     let url = "ssh://git@GitLab.example:2222/Team/sub/Project.git";
     assert_success(get_with_rewrite(&root, &remote, url, url));
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hq"))
-        .env("HQ_ROOT", &root)
+    let output = Command::new(env!("CARGO_BIN_EXE_rhq"))
+        .env("RHQ_ROOT", &root)
         .args(["list", "-p"])
         .output()
         .unwrap();
@@ -177,9 +177,9 @@ fn existing_checkout_does_not_spawn_git() {
     let checkout = temp.path().join("github.com/owner/repo");
     fs::create_dir_all(&checkout).unwrap();
     git(&checkout, &["init", "-q"]);
-    let output = Command::new(env!("CARGO_BIN_EXE_hq"))
+    let output = Command::new(env!("CARGO_BIN_EXE_rhq"))
         .args(["get", "owner/repo"])
-        .env("HQ_ROOT", temp.path())
+        .env("RHQ_ROOT", temp.path())
         .env("PATH", temp.path().join("no-tools"))
         .output()
         .unwrap();

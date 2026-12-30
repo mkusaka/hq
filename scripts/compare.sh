@@ -2,25 +2,25 @@
 # Compare local binaries on the same disposable, network-free Git fixture.
 set -eu
 
-export HQ_BIN="${HQ_BIN:-hq}" GHQ_BIN="${GHQ_BIN:-ghq}"
-command -v "$HQ_BIN" >/dev/null || { echo "Cannot find $HQ_BIN" >&2; exit 1; }
+export RHQ_BIN="${RHQ_BIN:-rhq}" GHQ_BIN="${GHQ_BIN:-ghq}"
+command -v "$RHQ_BIN" >/dev/null || { echo "Cannot find $RHQ_BIN" >&2; exit 1; }
 command -v "$GHQ_BIN" >/dev/null || { echo "Cannot find $GHQ_BIN" >&2; exit 1; }
 
-tmp=$(mktemp -d "${TMPDIR:-/tmp}/hq-compare.XXXXXXXX")
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/rhq-compare.XXXXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 trap 'exit 1' HUP INT TERM
-tmp=$(CDPATH= cd -P "$tmp" && pwd -P)
-export HQ_ROOT="$tmp/repos" GHQ_ROOT="$tmp/repos"
+tmp=$(CDPATH='' cd -P "$tmp" && pwd -P)
+export RHQ_ROOT="$tmp/repos" GHQ_ROOT="$tmp/repos"
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
 
 for path in github.com/org/tool github.com/org/toolkit gitlab.com/group/sub/project; do
-    git init -q "$HQ_ROOT/$path"
+    git init -q "$RHQ_ROOT/$path"
 done
 
 compare() {
     "$GHQ_BIN" "$@" > "$tmp/ghq"
-    "$HQ_BIN" "$@" > "$tmp/hq"
-    diff -u "$tmp/ghq" "$tmp/hq"
+    "$RHQ_BIN" "$@" > "$tmp/rhq"
+    diff -u "$tmp/ghq" "$tmp/rhq"
     echo "Matched $*"
 }
 
@@ -32,7 +32,7 @@ compare list -p project
 compare list missing
 
 if [ "${BENCH:-0}" = 1 ]; then
-    export HQ_ROOT="$tmp/bench" GHQ_ROOT="$tmp/bench"
+    export RHQ_ROOT="$tmp/bench" GHQ_ROOT="$tmp/bench"
     python3 - <<'PY'
 import os
 import subprocess
@@ -40,11 +40,11 @@ from pathlib import Path
 from statistics import median
 from time import perf_counter
 
-root = Path(os.environ["HQ_ROOT"])
+root = Path(os.environ["RHQ_ROOT"])
 for i in range(300):
     (root / "github.com" / f"org{i % 10}" / f"repo{i}" / ".git").mkdir(parents=True)
 
-commands = {name: [os.environ[name.upper() + "_BIN"], "list"] for name in ("ghq", "hq")}
+commands = {name: [os.environ[name.upper() + "_BIN"], "list"] for name in ("ghq", "rhq")}
 reference, actual = map(subprocess.check_output, commands.values())
 if reference != actual or len(reference.splitlines()) != 300:
     raise SystemExit("Benchmark fixture mismatch")

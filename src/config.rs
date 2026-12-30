@@ -7,7 +7,7 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 
 pub fn root() -> Result<PathBuf> {
-    for key in ["HQ_ROOT", "GHQ_ROOT"] {
+    for key in ["RHQ_ROOT", "GHQ_ROOT"] {
         if let Some(value) = env::var_os(key) {
             return absolute(value);
         }

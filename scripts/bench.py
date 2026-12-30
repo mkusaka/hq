@@ -20,7 +20,7 @@ def main(work, binaries):
         GIT_CEILING_DIRECTORIES=str(work.parent),
     )
     env.pop("GHQ_ROOT", None)
-    env.pop("HQ_ROOT", None)
+    env.pop("RHQ_ROOT", None)
 
     def run(cmd):
         return subprocess.check_output(cmd, cwd=work, env=env, stderr=subprocess.PIPE)
@@ -48,7 +48,7 @@ def main(work, binaries):
     root = work / "ghq"
     line = f"{root}\n".encode()
     bench("root (default)", ["root"], line)
-    env["HQ_ROOT"] = str(root)
+    env["RHQ_ROOT"] = str(root)
     bench("root (env)", ["root"], line)
     names = []
     for size in (10, 100, 300, 1000, 5000):
@@ -64,9 +64,9 @@ def main(work, binaries):
             expected = "".join(p + "\n" for p in paths).encode()
             bench(f"{size} list {' '.join(args)}", ["list", *args], expected)
             if size == 300 and not args:
-                del env["HQ_ROOT"]
+                del env["RHQ_ROOT"]
                 bench("300 list (default)", ["list"], expected)
-                env["HQ_ROOT"] = str(root)
+                env["RHQ_ROOT"] = str(root)
 
     origin = work / "origin"
     run(["git", "init", "-q", str(origin)])
