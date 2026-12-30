@@ -2,8 +2,8 @@
 # Render the tap formula from the exact source archive uploaded to the release.
 set -eu
 
-if [ "$#" -ne 2 ]; then
-    echo "Usage: $0 vMAJOR.MINOR.PATCH <release-source.tar.gz>" >&2
+if [ "$#" -lt 2 ] || [ "$#" -gt 3 ]; then
+    echo "Usage: $0 vMAJOR.MINOR.PATCH <release-source.tar.gz> [bottle-dir]" >&2
     exit 1
 fi
 
@@ -27,6 +27,25 @@ fi
 checksum=$(shasum -a 256 < "$archive")
 checksum=${checksum%% *}
 
+bottle=
+if [ "$#" -eq 3 ]; then
+    bottle="
+  bottle do
+    root_url \"https://github.com/mkusaka/rhq/releases/download/$tag\""
+    for platform in arm64_tahoe arm64_sequoia tahoe sequoia; do
+        file="$3/rhq-$version.$platform.bottle.tar.gz"
+        [ -f "$file" ] || { echo "Missing bottle: $file" >&2; exit 1; }
+        sum=$(shasum -a 256 < "$file")
+        # The padding aligns digests the way `brew style` expects.
+        line=$(printf '    sha256 %-14s "%s"' "$platform:" "${sum%% *}")
+        bottle="$bottle
+$line"
+    done
+    bottle="$bottle
+  end
+"
+fi
+
 cat <<EOF
 class Rhq < Formula
   desc "Clone and find Git repositories in a ghq-compatible directory tree"
@@ -35,7 +54,7 @@ class Rhq < Formula
   version "$version"
   sha256 "$checksum"
   license "MIT"
-
+$bottle
   depends_on "rust" => :build
   depends_on "git"
 
