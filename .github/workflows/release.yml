@@ -71,9 +71,7 @@ jobs:
       matrix:
         include:
           - { runner: macos-26, platform: arm64_tahoe }
-          - { runner: macos-26-intel, platform: tahoe }
           - { runner: macos-15, platform: arm64_sequoia }
-          - { runner: macos-15-intel, platform: sequoia }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     permissions:
@@ -104,7 +102,9 @@ jobs:
           brew trust --formula mkusaka/tap/rhq
           brew install --build-bottle mkusaka/tap/rhq
           brew test mkusaka/tap/rhq
-          brew bottle --no-rebuild --root-url "$root_url" mkusaka/tap/rhq
+          # homebrew-formula.sh declares this cellar; fail if the bottle stops being relocatable.
+          brew bottle --no-rebuild --root-url "$root_url" mkusaka/tap/rhq | tee /dev/stderr |
+            grep -F 'cellar: :any_skip_relocation,' >/dev/null
           mv "rhq--$version.$PLATFORM.bottle.tar.gz" "$RUNNER_TEMP/rhq-$version.$PLATFORM.bottle.tar.gz"
       - name: Upload the bottle
         env:

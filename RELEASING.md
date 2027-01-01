@@ -1,6 +1,6 @@
 # Releasing rhq
 
-Pushing a `vMAJOR.MINOR.PATCH` tag runs the [release workflow](.github/workflows/release.yml). It uploads the tagged source to a draft GitHub Release, builds bottles for Apple Silicon and Intel on macOS Sequoia and Tahoe, publishes the release, generates `Formula/rhq.rb` from the published assets, and dispatches `update-formula` to [mkusaka/homebrew-tap](https://github.com/mkusaka/homebrew-tap). The tap workflow creates or updates the formula and pushes directly to `main`; no PR is required. On other platforms the formula builds from source using Homebrew's Rust and the committed `Cargo.lock`. Releases are immutable, so `v0.0.1` cannot gain bottles; they start with the next version.
+Pushing a `vMAJOR.MINOR.PATCH` tag runs the [release workflow](.github/workflows/release.yml). It uploads the tagged source to a draft GitHub Release, builds bottles for Apple Silicon on macOS Sequoia and Tahoe, publishes the release, generates `Formula/rhq.rb` from the published assets, and dispatches `update-formula` to [mkusaka/homebrew-tap](https://github.com/mkusaka/homebrew-tap). The tap workflow creates or updates the formula and pushes directly to `main`; no PR is required. On other platforms, including Intel Macs, the formula builds from source using Homebrew's Rust and the committed `Cargo.lock`. Releases are immutable, so `v0.0.1` cannot gain bottles; they start with the next version.
 
 ## One-time setup
 
@@ -11,7 +11,7 @@ In `mkusaka/rhq`, open **Settings → Environments**, create `homebrew-tap`, and
 Update `Cargo.toml` and `Cargo.lock` before tagging. Start from a clean, up-to-date `main` with passing CI:
 
 ```sh
-tag=v0.0.3
+tag=v0.0.4
 git tag -a "$tag" -m "rhq ${tag#v}"
 git push origin "refs/tags/$tag"
 ```

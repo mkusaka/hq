@@ -32,12 +32,12 @@ if [ "$#" -eq 3 ]; then
     bottle="
   bottle do
     root_url \"https://github.com/mkusaka/rhq/releases/download/$tag\""
-    for platform in arm64_tahoe arm64_sequoia tahoe sequoia; do
+    for platform in arm64_tahoe arm64_sequoia; do
         file="$3/rhq-$version.$platform.bottle.tar.gz"
         [ -f "$file" ] || { echo "Missing bottle: $file" >&2; exit 1; }
         sum=$(shasum -a 256 < "$file")
         # The padding aligns digests the way `brew style` expects.
-        line=$(printf '    sha256 %-14s "%s"' "$platform:" "${sum%% *}")
+        line=$(printf '    sha256 cellar: :any_skip_relocation, %-14s "%s"' "$platform:" "${sum%% *}")
         bottle="$bottle
 $line"
     done
@@ -56,7 +56,8 @@ class Rhq < Formula
   license "MIT"
 $bottle
   depends_on "rust" => :build
-  depends_on "git"
+
+  uses_from_macos "git"
 
   def install
     system "cargo", "install", *std_cargo_args
