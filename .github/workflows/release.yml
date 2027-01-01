@@ -27,6 +27,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: recursive
       - name: Check tap configuration
         env:
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
@@ -41,7 +42,12 @@ jobs:
           version="${tag#v}"
           [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]
           archive="$RUNNER_TEMP/rhq-$version.tar.gz"
-          git archive --format=tar.gz --prefix="rhq-$version/" HEAD > "$archive"
+          staging="$RUNNER_TEMP/rhq-$version"
+          rm -rf "$staging"
+          mkdir -p "$staging"
+          git archive HEAD | tar -x -C "$staging"
+          git -C third_party/heme archive HEAD | tar -x -C "$staging/third_party/heme"
+          tar -czf "$archive" -C "$RUNNER_TEMP" "rhq-$version"
           sh scripts/homebrew-formula.sh "$tag" "$archive" > "$RUNNER_TEMP/rhq.rb"
           ruby -c "$RUNNER_TEMP/rhq.rb"
       - name: Test release

@@ -1,9 +1,10 @@
 use std::collections::HashMap;
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs;
 use std::io::{self, BufWriter, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
+use std::process::ExitCode;
 
 use anyhow::{Context, Result, ensure};
 
@@ -11,7 +12,7 @@ use crate::cli::ListArgs;
 use crate::get::is_bare;
 use crate::repository::Repository;
 
-pub fn run(root: &Path, args: ListArgs) -> Result<()> {
+pub fn run(root: &Path, args: ListArgs) -> Result<ExitCode> {
     // A URL query means the path it would be cloned to.
     let query = args.query.map(|query| {
         if !query.contains("://") && !(query.contains('@') && query.contains(':')) {
@@ -34,12 +35,18 @@ pub fn run(root: &Path, args: ListArgs) -> Result<()> {
     };
 
     match root.symlink_metadata() {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            return Ok(if args.select {
+                ExitCode::from(1)
+            } else {
+                ExitCode::SUCCESS
+            });
+        }
         Err(e) => return Err(e).with_context(|| format!("cannot inspect {}", root.display())),
         Ok(meta) => ensure!(meta.is_dir(), "invalid repository root: {}", root.display()),
     }
 
-    let mut repos = Vec::new();
+    let mut repos: Vec<OsString> = Vec::new();
     let mut pending = vec![root.to_owned()];
     while let Some(mut path) = pending.pop() {
         for entry in fs::read_dir(&path).with_context(|| path.display().to_string())? {
@@ -86,13 +93,23 @@ pub fn run(root: &Path, args: ListArgs) -> Result<()> {
             .collect();
     }
     repos.sort_unstable();
+    if args.select {
+        let Some(repo) = crate::picker::run(repos, args.picker_query.unwrap_or_default())? else {
+            return Ok(ExitCode::from(1));
+        };
+        let mut out = BufWriter::new(io::stdout().lock());
+        out.write_all(repo.as_encoded_bytes())?;
+        out.write_all(b"\n")?;
+        out.flush()?;
+        return Ok(ExitCode::SUCCESS);
+    }
     let mut out = BufWriter::new(io::stdout().lock());
     for repo in repos {
         out.write_all(repo.as_encoded_bytes())?;
         out.write_all(b"\n")?;
     }
     out.flush()?;
-    Ok(())
+    Ok(ExitCode::SUCCESS)
 }
 
 /// The trailing path components, shortest first: name, owner/name, host/owner/name.

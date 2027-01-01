@@ -87,6 +87,12 @@ pub struct ListArgs {
     /// Resolve a URL query to a bare repository.
     #[arg(long)]
     pub bare: bool,
+    /// Choose a repository interactively with the built-in picker.
+    #[arg(short = 'r', long)]
+    pub select: bool,
+    /// Initial query for --select.
+    #[arg(long = "query", value_name = "QUERY", requires = "select")]
+    pub picker_query: Option<String>,
 }
 
 // rhq only handles Git, so this only rejects other values.
