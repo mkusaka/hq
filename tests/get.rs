@@ -177,13 +177,19 @@ fn existing_checkout_does_not_spawn_git() {
     let checkout = temp.path().join("github.com/owner/repo");
     fs::create_dir_all(&checkout).unwrap();
     git(&checkout, &["init", "-q"]);
-    let output = Command::new(env!("CARGO_BIN_EXE_rhq"))
-        .args(["get", "owner/repo"])
-        .env("RHQ_ROOT", temp.path())
-        .env("PATH", temp.path().join("no-tools"))
-        .output()
-        .unwrap();
-    assert_success(output);
+    let expected = format!("    exists {}\n", checkout.display());
+    for flags in [&[][..], &["--silent"][..], &["--parallel"][..]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_rhq"))
+            .arg("get")
+            .args(flags)
+            .arg("https://github.com/owner/repo")
+            .env("RHQ_ROOT", temp.path())
+            .env("PATH", temp.path().join("no-tools"))
+            .output()
+            .unwrap();
+        assert_eq!(output.stderr, expected.as_bytes());
+        assert_success(output);
+    }
 }
 
 #[test]

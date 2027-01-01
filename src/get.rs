@@ -130,6 +130,8 @@ fn get(root: &Path, input: &str, args: &GetArgs) -> Result<PathBuf> {
             );
             if args.update {
                 update(&destination, &repository.remote, args)?;
+            } else {
+                eprintln!("    exists {}", destination.display());
             }
             return Ok(destination);
         }
