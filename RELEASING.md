@@ -29,5 +29,3 @@ brew install mkusaka/tap/rhq  # use `brew upgrade` if already installed; should 
 brew test mkusaka/tap/rhq
 "$(brew --prefix mkusaka/tap/rhq)/bin/rhq" --version
 ```
-
-On the first release, add `rhq` and `brew install mkusaka/tap/rhq` to the tap README separately. The automatic update only writes the formula.
