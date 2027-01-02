@@ -11,7 +11,18 @@ use std::process::ExitCode;
 
 use anyhow::Result;
 use clap::Parser;
-use cli::{Cli, Command};
+use cli::{Cli, Command, Shell};
+
+const POSIX_INIT: &str = r#"rhr() {
+  local repo
+  repo="$(command rhq list -r --query="$*")" && cd -- "$(command rhq root)/$repo"
+}
+"#;
+const FISH_INIT: &str = r#"function rhr
+    set -l repo (command rhq list -r --query="$argv")
+    and cd (command rhq root)/"$repo"
+end
+"#;
 
 fn main() -> Result<ExitCode> {
     if let Some(code) = hfzf_subcommand() {
@@ -31,6 +42,14 @@ fn main() -> Result<ExitCode> {
             ExitCode::SUCCESS
         }
         Command::List(args) => list::run(&config::root()?, args)?,
+        Command::Init { shell } => {
+            let script = match shell {
+                Shell::Zsh | Shell::Bash => POSIX_INIT,
+                Shell::Fish => FISH_INIT,
+            };
+            io::stdout().lock().write_all(script.as_bytes())?;
+            ExitCode::SUCCESS
+        }
         Command::MigrateConfig { dry_run } => {
             config::migrate(dry_run)?;
             ExitCode::SUCCESS

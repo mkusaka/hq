@@ -1,5 +1,6 @@
 use std::fs;
 use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
@@ -72,4 +73,55 @@ fn embedded_filter_matches_and_ranks_candidates() {
     let output = hfzf("zzz", input);
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     assert!(output.stdout.is_empty(), "{output:?}");
+}
+
+#[test]
+fn init_function_changes_directory_unless_cancelled() {
+    let dir = tempdir().unwrap();
+    let target = dir.path().canonicalize().unwrap().join("a repo");
+    fs::create_dir(&target).unwrap();
+    // Stands in for the picker: succeeds only with the joined query.
+    let fake = dir.path().join("rhq");
+    fs::write(
+        &fake,
+        format!(
+            "#!/bin/sh\ncase \"$*\" in\nroot) echo '{}' ;;\n'list -r --query=a b') echo 'a repo' ;;\n*) exit 1 ;;\nesac\n",
+            target.parent().unwrap().display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&fake, fs::Permissions::from_mode(0o755)).unwrap();
+    let path = format!(
+        "{}:{}",
+        dir.path().display(),
+        std::env::var("PATH").unwrap()
+    );
+    for shell in ["bash", "zsh", "fish"] {
+        let init = rhq(dir.path(), &["init", shell]);
+        assert!(init.status.success(), "{init:?}");
+        let init = String::from_utf8(init.stdout).unwrap();
+        for (call, expected) in [
+            ("rhr a b", target.as_path()),
+            ("rhr cancel", Path::new("/")),
+        ] {
+            // Skip shells that are not installed.
+            let Ok(output) = Command::new(shell)
+                .args(["-c", &format!("{init}\n{call}\npwd")])
+                .env("PATH", &path)
+                // Keep the user's startup files from changing PATH.
+                .env("HOME", dir.path())
+                .env("ZDOTDIR", dir.path())
+                .env_remove("XDG_CONFIG_HOME")
+                .current_dir("/")
+                .output()
+            else {
+                continue;
+            };
+            assert_eq!(
+                String::from_utf8_lossy(&output.stdout).trim_end(),
+                expected.to_str().unwrap(),
+                "{shell}: {output:?}"
+            );
+        }
+    }
 }

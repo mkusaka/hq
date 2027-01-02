@@ -9,8 +9,11 @@ use std::process::{Command, Stdio};
 
 use anyhow::{Context, Result, anyhow, bail};
 
-const ENTER_SCREEN: &[u8] = b"\x1b[?1049h\x1b[?25l";
-const LEAVE_SCREEN: &[u8] = b"\x1b[?25h\x1b[?1049l";
+// Autowrap is off so that a row never spans two lines: rendering moves the cursor relatively.
+const ENTER_SCREEN: &[u8] = b"\x1b[?25l\x1b[?7l";
+// The cursor rests on the first picker row between frames, so this erases the whole picker.
+const LEAVE_SCREEN: &[u8] = b"\r\x1b[J\x1b[?7h\x1b[?25h";
+const MIN_HEIGHT: usize = 10;
 
 pub fn run(items: Vec<OsString>, initial_query: String) -> Result<Option<OsString>> {
     if items.is_empty() {
@@ -21,8 +24,11 @@ pub fn run(items: Vec<OsString>, initial_query: String) -> Result<Option<OsStrin
     let mut state = State::new(items, initial_query);
     state.set_matches(filter(&executable, &state.items, &state.query)?);
     let mut frame = Vec::new();
+    // Fixed while the picker is open so that every frame covers the previous one.
+    let height = (terminal.size().0 * 2 / 5).max(MIN_HEIGHT);
     loop {
         let (rows, cols) = terminal.size();
+        let rows = height.min(rows);
         let list_height = rows.saturating_sub(2);
         state.ensure_visible(list_height);
         render(&mut frame, &state, rows, cols, list_height);
@@ -225,18 +231,18 @@ fn filter(executable: &Path, items: &[OsString], query: &str) -> Result<Vec<usiz
     Ok(matches)
 }
 
+/// Draws `rows` lines from the cursor's line down, then returns the cursor to the first one.
 fn render(frame: &mut Vec<u8>, state: &State, rows: usize, cols: usize, list_height: usize) {
     frame.clear();
-    frame.extend_from_slice(b"\x1b[?25l\x1b[H");
+    frame.extend_from_slice(b"\x1b[?25l");
     let prompt_width = cols.saturating_sub(3);
     let query = display_text(state.query.as_bytes(), prompt_width, true);
-    frame.extend_from_slice(b"\x1b[1;1H\x1b[2K\x1b[1m>\x1b[0m ");
+    frame.extend_from_slice(b"\r\x1b[2K\x1b[1m>\x1b[0m ");
     frame.extend_from_slice(query.as_bytes());
 
     for row in 0..list_height {
         let index = state.offset + row;
-        let line = format!("\x1b[{};1H\x1b[2K", row + 2);
-        frame.extend_from_slice(line.as_bytes());
+        frame.extend_from_slice(b"\r\n\x1b[2K");
         let Some(&item_index) = state.matches.get(index) else {
             // Clear rows that may have held matches in the previous frame.
             continue;
@@ -259,13 +265,16 @@ fn render(frame: &mut Vec<u8>, state: &State, rows: usize, cols: usize, list_hei
         } else {
             format!("{}/{}", state.matches.len(), state.items.len())
         };
-        frame.extend_from_slice(format!("\x1b[{rows};1H\x1b[2K\x1b[2m").as_bytes());
+        frame.extend_from_slice(b"\r\n\x1b[2K\x1b[2m");
         frame.extend_from_slice(display_text(status.as_bytes(), cols, false).as_bytes());
         frame.extend_from_slice(b"\x1b[0m");
     }
 
     let cursor = (3 + query.chars().count()).min(cols.max(1));
-    frame.extend_from_slice(format!("\x1b[1;{cursor}H\x1b[?25h").as_bytes());
+    if rows >= 2 {
+        frame.extend_from_slice(format!("\x1b[{}A", rows - 1).as_bytes());
+    }
+    frame.extend_from_slice(format!("\x1b[{cursor}G\x1b[?25h").as_bytes());
 }
 
 fn display_text(bytes: &[u8], max_chars: usize, tail: bool) -> String {
@@ -568,11 +577,16 @@ mod tests {
 
         state.set_matches(vec![0]);
         render(&mut frame, &state, 5, 80, 3);
-        assert!(String::from_utf8_lossy(&frame).contains("\x1b[3;1H\x1b[2K\x1b[4;1H\x1b[2K"));
+        assert!(
+            String::from_utf8_lossy(&frame).contains("repo-0\x1b[0m\r\n\x1b[2K\r\n\x1b[2K\r\n")
+        );
 
         state.set_matches(vec![]);
         render(&mut frame, &state, 5, 80, 3);
-        assert!(String::from_utf8_lossy(&frame).contains("\x1b[2;1H\x1b[2K\x1b[3;1H\x1b[2K"));
+        assert!(
+            String::from_utf8_lossy(&frame)
+                .contains("\x1b[0m \r\n\x1b[2K\r\n\x1b[2K\r\n\x1b[2K\r\n")
+        );
     }
 
     #[test]

@@ -19,6 +19,8 @@ pub enum Command {
     },
     /// List repositories matching an optional substring.
     List(ListArgs),
+    /// Print a shell function, rhr, that changes to a repository chosen in the picker.
+    Init { shell: Shell },
     /// Copy the global ghq.root Git setting to rhq.root.
     MigrateConfig {
         /// Print what would change without writing.
@@ -100,6 +102,13 @@ pub struct ListArgs {
 pub enum Vcs {
     Git,
     Github,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+pub enum Shell {
+    Zsh,
+    Bash,
+    Fish,
 }
 
 #[derive(Clone, Copy, ValueEnum)]
